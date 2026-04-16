@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title">
+  <title>TriMem</title>
+  <defs>
+    <linearGradient id="accent" x1="10" y1="10" x2="54" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#62b0ff"/>
+      <stop offset="1" stop-color="#8ce6ff"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="56" height="56" rx="16" fill="#0b0f16" stroke="#2f3644" stroke-width="2"/>
+  <path d="M17 18h30v7H36v21h-8V25H17z" fill="#f4f5f7"/>
+  <circle cx="47" cy="18" r="4" fill="url(#accent)"/>
+  <path d="M16 49h20" stroke="url(#accent)" stroke-linecap="round" stroke-width="3"/>
+</svg>

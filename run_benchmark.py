@@ -11,6 +11,7 @@ import json
 import os
 import sys
 import time
+from typing import Callable, Optional
 
 # Fix for vLLM multiprocessing: __spec__ must exist on __main__
 if not hasattr(sys.modules["__main__"], "__spec__"):
@@ -21,6 +22,13 @@ sys.path.insert(0, os.path.dirname(__file__))
 from benchmarks.novacorp_audit_sim import NovaCorpAuditSim, get_tasks
 from utils.metrics import TaskMetric, BenchmarkResult, TurnMetric
 from configs.settings import MAX_AGENT_TURNS
+
+
+def _emit_progress(callback: Optional[Callable[[dict], None]], event_type: str, **payload):
+    """Emit a structured runtime update when a callback is provided."""
+    if callback is None:
+        return
+    callback({"type": event_type, **payload})
 
 
 def make_agent(name: str):
@@ -44,7 +52,8 @@ def make_agent(name: str):
 
 
 def run_task(agent, task: dict, task_num: int = 0,
-             total_tasks: int = 0, verbose: bool = True) -> TaskMetric:
+             total_tasks: int = 0, verbose: bool = True,
+             event_callback: Optional[Callable[[dict], None]] = None) -> TaskMetric:
     """Run a single audit task with the given agent."""
     env = NovaCorpAuditSim(task)
     agent.reset(task["goal"])
@@ -57,6 +66,14 @@ def run_task(agent, task: dict, task_num: int = 0,
 
     obs = env.reset()
     t_start = time.time()
+    _emit_progress(
+        event_callback,
+        "processing",
+        stage="environment_ready",
+        turn=0,
+        observation=obs,
+        message="Environment reset and initial observation received.",
+    )
 
     progress = f"[{task_num}/{total_tasks}]" if total_tasks else ""
     if verbose:
@@ -67,6 +84,14 @@ def run_task(agent, task: dict, task_num: int = 0,
         print(f"[ENV] {obs[:120]}...", flush=True)
 
     for turn in range(MAX_AGENT_TURNS):
+        _emit_progress(
+            event_callback,
+            "processing",
+            stage="agent_thinking",
+            turn=turn,
+            observation=obs,
+            message=f"Turn {turn + 1}: agent is reasoning about the next action.",
+        )
         if verbose:
             elapsed = time.time() - t_start
             print(f"  [Turn {turn:02d}/{MAX_AGENT_TURNS}] "
@@ -89,6 +114,18 @@ def run_task(agent, task: dict, task_num: int = 0,
         metric.success = not any(s in obs.lower() for s in error_signals)
         metric.syntactic_error = "syntax error" in obs.lower()
         task_metric.add_turn(metric)
+        _emit_progress(
+            event_callback,
+            "step",
+            stage="turn_completed",
+            turn=turn,
+            action=action,
+            observation=obs,
+            metric=task_metric.turns[-1],
+            done=done,
+            success=success,
+            message=f"Turn {turn + 1}: action executed in the environment.",
+        )
 
         if verbose:
             # Show raw LLM output (strip thinking block if present)
